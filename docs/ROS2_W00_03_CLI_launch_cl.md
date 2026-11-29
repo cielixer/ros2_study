@@ -8,7 +8,7 @@ ROS2는 node 개별적으로 graph discovery를 진행하기 때문에, 중앙�
 
 `ros2 node list`같은 조회 명령어가 실행되면 자동으로 localhost로 통신하는 daemon을 새롭게 띄우거나 재사용함. `ROS_DOMAIN_ID`는 이 network interface의 port offset으로 사용됨. 기본적으로 `ros2 daemon` 명령어로 daemon을 다룰수 있음.
 
-> daemon을 background가 아닌 foreground로 띄우려면 `_ros2_daemon --ros-domain-id 0 --rwm-implementation rmw_fastrtps_cpp` 같은 명령어로 띄울수 있음. 
+> daemon을 background가 아닌 foreground로 띄우려면 `_ros2_daemon --ros-domain-id 0 --rmw-implementation rmw_fastrtps_cpp` 같은 명령어로 띄울수 있음. 
 
 ### DDS & `ROS_DOMAIN_ID`
 
@@ -16,15 +16,15 @@ DDS는 publish/subscribe 통신 middleware의 표준 중 하나. 구현체가 �
 
 > Python의 WSGI, ASGI 같은 수준의 middleware라고 이해하면 될듯. DDS의 구현체들이 WSGI의 waitress, gunicorn 같은것들
 
-* API: DomainParticipant(node), Topic, DataWriter(publisher), DataReader(subscriber)
+* API: DomainParticipant(process(context) 단위. Foxy부터 node마다 만들지 않음), Topic, DataWriter(publisher), DataReader(subscriber)
 * Type: IDL
 * 직렬화: CDR 형식, RMW이 메시지를 CDR로 직렬화해서 보냄
 * QoS: reliability, durability, history 등...
 * 프로토콜: UDP, RTPS(Real-Time Publish Subscribe)
-* Discovoery: 중앙 서버 없이 multicast로 서로 찾기
+* Discovery: 중앙 서버 없이 multicast로 서로 찾기
 * Domain: 같은 domain끼리만 통신 (`ROS_DOMAIN_ID`)
 
-> ROS1 에서는 ceneteralized master를 사용했는데, 얘가 죽으면 전체가 다 죽어버리고, 무선 환경이나 실시간 제어가 좋지 않아서 ROS2 부터는 DDS를 통신 표준으로 사용함.
+> ROS1 에서는 centralized master를 사용했는데, 얘가 죽으면 새 node가 상대를 찾거나 parameter server를 쓰는 게 안 되는 SPOF 구조였고(이미 연결된 node끼리는 P2P라 통신 유지), 무선 환경이나 실시간 제어가 좋지 않아서 ROS2 부터는 DDS를 통신 표준으로 사용함.
 
 `ROS_DOMAIN_ID`라는 값을 통해서 logical network을 구성해서 ROS2 node들이 통신을 함. 즉, 이 값이 DDS의 Domain에 해당하는 영역을 논리적으로 나누기 위한 값임. 실제로는 UDP port를 계산하는 규칙으로써 사용됨. 
 
@@ -38,10 +38,10 @@ DDS는 publish/subscribe 통신 middleware의 표준 중 하나. 구현체가 �
 * Unicast: 특정 참가자에게 하나에게 1대1 연락
 
 즉, Domain ID가 주어지게 되면, 아래와 같이 Port가 정해짐:
-* Discovoery Multicast Port: $7400 + 250 \times D_{id}$
+* Discovery Multicast Port: $7400 + 250 \times D_{id}$
 * User Multicast Port: $7400 + 250 \times D_{id} + 1$
 
-Participant(user(node) 별로 ID도 주어지는데(Participant ID) 이에 따른 PORT가 다음과 같이 계산됨:
+Participant(process) 별로 ID도 주어지는데(Participant ID) 이에 따른 PORT가 다음과 같이 계산됨:
 * Discovery Unicast Port: $7400 + 250 \times D_{id} + 10 + 2 \times P_{id}$
 * User Unicast Port:$7400 + 250 \times D_{id} + 11 + 2 \times P_{id}$
 
@@ -51,16 +51,17 @@ Participant(user(node) 별로 ID도 주어지는데(Participant ID) 이에 따�
 3. 매칭이 되면 실제 메시지는 주로 User Unicast로 상대에게 직접 보냄
 	* 구현체마다 설정이 다르긴 한데, User Multicast를 쓰는 경우도 있긴 함.
 
-> ROS2 에서는 DDS(표즌) 대신에 Zenoh(비표준) 라는것도 쓸 수 있음. 특징으론 router가 중간에서 discovery를 중계하는 형태라서 router를 먼저 띄우고 사용해야 함. router가 있다 보니까 NAT, VPN, 인터넷 넘어서도 discovery를 할수 있음. (TCP, QUIC 지원, 정보 손실이 많은 링크에서 사용함). DDS가 산업 표준이고, Zenoh는 Wi-Fi나 원격으로 붙어야 할 때/대규모 시스템에 강함.
+> ROS2 에서는 DDS(표준) 대신에 Zenoh(비표준) 라는것도 쓸 수 있음. 특징으론 router가 중간에서 discovery를 중계하는 형태라서 router를 먼저 띄우고 사용해야 함. router가 있다 보니까 NAT, VPN, 인터넷 넘어서도 discovery를 할수 있음. (TCP, QUIC 지원, 정보 손실이 많은 링크에서 사용함). DDS가 산업 표준이고, Zenoh는 Wi-Fi나 원격으로 붙어야 할 때/대규모 시스템에 강함.
 
 ### RMW
 
-DDS는 최고의 구현체가 있지 않고 상황에 맞게 선택해서 사용해야 함. Fast DDS, Cyclone DDS, Connext DDS, GurumDDS 등이 있음. 작동 방식과 사용법이 다르다 보니까 ROS2 에서는 DDS와 통신을 하기 위해서 RMW라는것을 사용해서 통신함. 즉, DDS를 위한 interface(adapter) 임. 대부분 C++로 구현되어 있으며, 각 DDS 마자 `rmw_fastrtps_cpp`, `rmw_cyclonedds_cpp`, `rmw_connextdds`, `rms_gurumdds_cpp` 라는 rmw 패키지를 사용해서 통심함.
+DDS는 최고의 구현체가 있지 않고 상황에 맞게 선택해서 사용해야 함. Fast DDS, Cyclone DDS, Connext DDS, GurumDDS 등이 있음. 작동 방식과 사용법이 다르다 보니까 ROS2 에서는 DDS와 통신을 하기 위해서 RMW라는것을 사용해서 통신함. 즉, DDS를 위한 interface(adapter) 임. 대부분 C++로 구현되어 있으며, 각 DDS 마다 `rmw_fastrtps_cpp`, `rmw_cyclonedds_cpp`, `rmw_connextdds`, `rmw_gurumdds_cpp` 라는 rmw 패키지를 사용해서 통신함.
 
-RMW은 Ros MiddleWare inferface의 약자로, ROS2 시스템과 DDS 구현체를 연결하는 adapter임.
+RMW은 Ros MiddleWare interface의 약자로, ROS2 시스템과 DDS 구현체를 연결하는 adapter임.
 
 > Default DDS/RMW는 FastDDS, `rmw_fastrtps_cpp`임.
 > 서로 다른 DDS/RMW로 구성된 node들 간에 통신이 제한적으로 가능함 (WString관련 몇몇 조합에서 불가능함, WString 안쓰면 그만?)
+> 공식 문서 표현은 "서로 다른 RMW 간 통신은 보장되지 않음". 현업에서는 시스템 전체 RMW를 하나로 통일하는 게 일반적.
 
 ### Quality of Service
 
@@ -68,11 +69,11 @@ RMW은 Ros MiddleWare inferface의 약자로, ROS2 시스템과 DDS 구현체를
 
 하나하나 다 다루기에는 너무 deep 해서, 간단하게 설명만 하자면 QoS policy는 History, Depth, Reliability, Durability, Deadline, Lifespan, Liveliness, Lease Duration 같은 것들이 있으며, 각 policy 마다 option이나 어떤 값을 설정하여 QoS profile을 만들수 있음. 
 
-> QoS profile을 설정하지 않으면 "system default"인 프로파일을 사용함.
+> 보통 코드에서 depth만 넘기면 "Default" profile(keep last, reliable, volatile)이 적용됨. "System default"는 DDS 구현체의 기본값을 그대로 쓰는 profile임.
 
-대표적인 QoS profile로는 Deafult QoS for pub/sub, Services, Sensor data, Parameters, System default 등이 있음. 필요에 따라 선택해서 사용하면 될 것 같음.
+대표적인 QoS profile로는 Default QoS for pub/sub, Services, Sensor data, Parameters, System default 등이 있음. 필요에 따라 선택해서 사용하면 될 것 같음.
 
-QoS가 서로 "호환"되는 node 끼리만 통신이 가능함. 이는 QoS policy에 따라 다른데, 예를들어 publisher가 Best effort이면, subscriber는 Best effort이여아 통신이 가능함. Subscriber가 Reliable이면 통신이 불가능한 구조. 자세한 옵션 호환 목록과 설명은 [공식 문서 참고](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html#qos-compatibilities)...
+QoS가 서로 "호환"되는 node 끼리만 통신이 가능함. 이는 QoS policy에 따라 다른데, 예를들어 publisher가 Best effort이면, subscriber는 Best effort이어야 통신이 가능함. Subscriber가 Reliable이면 통신이 불가능한 구조. 자세한 옵션 호환 목록과 설명은 [공식 문서 참고](https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html#qos-compatibilities)...
 
 > QoS event 라고, QoS 계약이 깨지거나 상태가 바뀌었을때 알림이 오는 기능임. middleware가 감지해서 callback을 호출해줌. 주로 센서 감시나 노드 생존 확인, 디버깅할 때 사용함. 조금 지엽적인 내용이라 이정도로 정리하고 넘어감
 
@@ -108,7 +109,7 @@ data: Hello world
 ---
 ```
 
-마찬가지로 `ros2 topic`의 하위 명령어 `echo`로 `/chatter` 채널을 subscribe 함. publisher가 1초에 한번씩 publish 할 떄마다 받아서 `data: Hello world`를 출력함.
+마찬가지로 `ros2 topic`의 하위 명령어 `echo`로 `/chatter` 채널을 subscribe 함. publisher가 1초에 한번씩 publish 할 때마다 받아서 `data: Hello world`를 출력함.
 
 ## Launch
 
@@ -125,13 +126,13 @@ node들이 서로 다른 언어로 작성되었더라도, 모든 client library�
 > 공통 기능(parameter, namespace, logging 등)은 C로 작성된 `rcl`에 한 번만 구현되어 있고, 각 client library는 이를 감싸서(wrap) 제공함.
 > 단, threading model(spin)처럼 언어 특성에 의존하는 기능은 client library마다 따로 구현되어 있어서 지원 기능이 조금씩 다를 수 있음 (예: subordinate node는 `rclcpp`에만 있음).
 
-대표적으로 C++ 버전(`rclcpp`)랑 (`rclpy`)가 공식(?) client library 임. 이 두개가 가장 많이, 그리고 널리 쓰이는 것으로 보임. 다른 언어들에 대한 binding도 community-maintained로 관리가 되긴 함. (GoLang, Ada, C, JVM(Android), C#(.Net), Node.js, Rust, Flutter(Dart), 등등)
+대표적으로 C++ 버전(`rclcpp`)랑 (`rclpy`)가 공식 client library 임. 이 두개가 가장 많이, 그리고 널리 쓰이는 것으로 보임. 다른 언어들에 대한 binding도 community-maintained로 관리가 되긴 함. (GoLang, Ada, C, JVM(Android), C#(.Net), Node.js, Rust, Flutter(Dart), 등등)
 
-language-specific 하지 않은 ROS2 core 기능들은 `rcl`이라는 패키지로 관리됨(C). 이 패키지는 단순 FFI로만 만들어져 있음.
+language-specific 하지 않은 ROS2 core 기능들은 `rcl`이라는 패키지로 관리됨(C). C로 작성되어 있어서 다른 언어에서 FFI로 감싸기 쉬움 (rclpy는 pybind11로 rcl을 감쌈).
 
 ### Executors
 
-`Executor`는 정의된 node를 ROS2 시스템으로 "실행" 하는 기능임. 대표적으로 `rclcpp:spin(node)` 명령어로 node를 시작할수 있음.
+`Executor`는 정의된 node를 ROS2 시스템으로 "실행" 하는 기능임. 대표적으로 `rclcpp::spin(node)` 명령어로 node를 시작할수 있음.
 
 ```cpp
 int main(int argc, char* argv[])
@@ -150,12 +151,12 @@ int main(int argc, char* argv[])
 ```cpp
 rclcpp::executors::SingleThreadedExecutor executor;
 executor.add_node(node);
-exeuctor.spin();
+executor.spin();
 ```
 
 여기서 `executor.spin()`은 대충 while loop로 node를 실행함. 근데 무한정 무한루프로 계속 도는게 아니고, 이벤트/콜백이 있을 때만 실행이 되고, 그 이외의 상태는 waiting 하고 있음.
 
-> `StaticThreadedExecutor`는 deprecated됨. (노드 구성/구조가 변하지 않는 거에서 좀더 최적화된 형태로 지원하는거였는데, 이제는 `SingleThreadedExecutor`가 더 좋아져버려서...
+> `StaticSingleThreadedExecutor`는 deprecated됨. (노드 구성/구조가 변하지 않는 거에서 좀더 최적화된 형태로 지원하는거였는데, 이제는 `SingleThreadedExecutor`가 더 좋아져버려서...)
 
 #### MultiThreadedExecutor
 
@@ -174,9 +175,10 @@ Callback group은 두 종류로 구분됨:
 > 즉, `MultiThreadedExecutor`를 써도 같은 node 안의 callback은 동시에 실행되지 않음. (서로 다른 node의 callback끼리는 동시에 실행될 수 있음)
 
 > Scheduling 메커니즘은 기본적으로 queue에 쌓인 순서로 FIFO이고, queue에 쌓인 내용이 많으면 round-robin으로 처리됨. 일반적으론 크게 신경쓸 내용이 아니지만, 실행 순서나 타이밍이 많이 중요한 실시간 시스템이라면 직접 제어를 하긴 해야 함.
+> 단, callback 처리가 밀려서 queue가 쌓이면 FIFO가 아니게 됨. 또 한 번 깨어났을 때 종류별 우선순위가 있음: timer > subscription > service > client > waitable. 그래서 timer가 많으면 subscription이 밀릴 수 있음.
 
 ### Composition
 
 > rclcpp 전용 기능임
 
-Node를 공유 라이브러리(component, `.so`)로 작성하고, 실행 시점에 별도 프로세스로 띄울지 하나의 프로세스(component container)에 모아 띄울지 선택하는 방식. ROS2에서 권장하는 node 작성 방식 (C++ 전용). 별도 프로세스로 띄워서 장애 격리/디버깅에 유리하게 하거나, 단일 프로세스로 오버헤드 감소와 intra-process로 효율적 통신도 가능. 이렇게 container로 답아서 CLI나 `launch` 파일로 실행하는게 국룰.
+Node를 공유 라이브러리(component, `.so`)로 작성하고, 실행 시점에 별도 프로세스로 띄울지 하나의 프로세스(component container)에 모아 띄울지 선택하는 방식. ROS2에서 권장하는 node 작성 방식 (C++ 전용). 별도 프로세스로 띄워서 장애 격리/디버깅에 유리하게 하거나, 단일 프로세스로 오버헤드 감소와 intra-process로 효율적 통신도 가능. 이렇게 container로 담아서 CLI나 `launch` 파일로 실행하는게 국룰.
