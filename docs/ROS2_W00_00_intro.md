@@ -24,3 +24,6 @@
 	* `sudo apt install -y ros-jazzy-desktop ros-dev-tools`
 	* `echo 'source /opt/ros/jazzy/setup.bash' >> ~/.bashrc`
 	* `sudo rosdep init && rosdep update`
+* 원격 GUI 환경: turtlesim 같은 GUI(WSLg 창)를 mac에서 보기 위해 Windows 화면을 스트리밍
+	* Windows에 Vibeshine 설치 (Sunshine 기반, virtual display 등이 포함된 버전)
+	* mac에서 Moonlight로 접속
