@@ -3,13 +3,13 @@
 ## Interface
 > https://docs.ros.org/en/jazzy/Concepts/Basic/About-Interfaces.html
 
-ROS2 에서 통신을 하기 위한 프로토콜. Topics, Services, Actions 3개로 구성되어 있음. OMG Interface Definition language(IDL)이라는 언어를 사용 해서 DDS를 정의함. 
+ROS2 에서 통신에 사용하는 데이터 타입 정의(실제 통신 프로토콜은 DDS/RTPS). Topics, Services, Actions 3개로 구성되어 있음. OMG Interface Definition language(IDL)이라는 언어를 사용해서 인터페이스를 정의함. 
 
 > protobuf랑 비슷한 개념인 것으로 보임. IDL로 통신 규칙 파일을 만들면, 언어별로 자동으로 소스코드를 만들어줌.
-> 즉, 통신하는 애들끼리 언어가 달라고 동작함.
+> 즉, 통신하는 애들끼리 언어가 달라도 동작함.
 
 > DDS(Data Distribution Service): ROS2에서 노드 간 통신에 사용하는 미들웨어 표준.
-> Fast DDS, Cyclone DDS 같은 구현체가들이 있음
+> Fast DDS, Cyclone DDS 같은 구현체들이 있음
 
 ### Interface: Messages
 * Node간의 통신 프로토콜(내용)을 정의
@@ -39,7 +39,7 @@ string<=10[<=5] up_to_five_strings_up_to_ten_characters_each
 ```
 
 * field name 은 항상 **lowercase alphanumeric with underscores**.
-* default value 설정 가능함 `uint8 x 42`, `int32[] sampels [-2, -1, 0, 1, 2]`
+* default value 설정 가능함 `uint8 x 42`, `int32[] samples [-2, -1, 0, 1, 2]`
 * constant도 정의 가능함 `int32 X=123`, `string FOO="foo"`
 * constant는 항상 **UPPERCASE**임
 
@@ -50,23 +50,23 @@ string<=10[<=5] up_to_five_strings_up_to_ten_characters_each
 message에 이름을 붙임. 즉, `<name>` 이라는 토픽을 message를 사용해 정의하고, publisher가 `<name>` 으로 발행하면 `<name>`을 구독하는 subscriber가 해당 message를 받음.
 
 * Asynchronous
-* Annonymous pub/sub communitation
+* Anonymous pub/sub communication
 * Topic `<name>` 으로 publisher, subscriber가 등록함.
 * Publisher 가 `<name>`으로 Topic을 발행하면, 해당 `<name>` 을 구독하는 모든 subscriber가 받음
 > **Topic statistics** 
 > * subscriber 기준으로 1초마다 집계됨(avg, min, max, std, num).
 >   1) Message age: pub에서 sub에게 도착할때까지의 시간 (timestamp)
->   2) Message period: incomming messages 간의 시간
+>   2) Message period: incoming messages 간의 시간
 
-Topic은 기본적으로 (UDP multicast처럼) continuous data stream 처럼 사용할 때 주로 사용함. 예를들어 sensor data, camera frame, 각도, 속도 등 같은걸 1s초마다 정시적으로 발행을 하는걸 누군가가 계속 받는 상황.
+Topic은 기본적으로 (UDP multicast처럼) continuous data stream 처럼 사용할 때 주로 사용함. 예를들어 sensor data, camera frame, 각도, 속도 등 같은걸 1초마다 정기적으로 발행을 하는걸 누군가가 계속 받는 상황.
 
-rosbag2 같은 로봇 녹화 시스템이 "아무 message나 다 받는 Topic"으로 구현되어서 기록하는것.
+rosbag2 같은 로봇 녹화 시스템이 "여러 topic을 구독하는 subscriber"로 구현되어서 기록하는것.
 
 ### Interface: Services
 ![](https://docs.ros.org/en/jazzy/_images/Service-MultipleServiceClient.gif)
 * `.srv` 파일에 정의, `srv/` 디렉토리에 넣어 놓음
 * server - client 구조: client가 server에게 요청
-* synchronous: client가 server에 요청하고 결과를 기다림
+* synchronous: client가 server에 요청하고 결과를 기다림 (개념상. rclcpp 코드에서는 보통 `async_send_request`로 비동기 호출)
 * 주로 short-lived operations에 사용함
 > 공식 문서 전체적으로 service는 "short"-lived, "short"-computation임을 강조함
 > 즉, 간단한 query라던가 하는 내용이 주 목적인 것으로 보임
@@ -98,7 +98,7 @@ CustomMessageInSamePackage value  # 같은 package 안에서는 <package>/ 없�
 
 ### Interface: Actions
 ![](https://docs.ros.org/en/jazzy/_images/Action-SingleActionClient.gif)
-* `.action` 파일에 정의, `action/` 디렉토리에 놓어 놓음
+* `.action` 파일에 정의, `action/` 디렉토리에 넣어 놓음
 * server - client 구조: client가 server에게 요청
 * asynchronous: client가 요청을 보내고 딴짓을 함.
 * 주로 long-lived operations에 사용함
@@ -119,7 +119,7 @@ CustomMessageInSamePackage value  # 같은 package 안에서는 <package>/ 없�
 ```
 
 > 마찬가지로, 다른 `.msg`를 사용해서 embedding 가능하고, 다른 service나 action을 넣을순 없음
-> goal, result, feedbak중 하나 이상이, 혹은 모두 비어 있을수 있음
+> goal, result, feedback중 하나 이상이, 혹은 모두 비어 있을수 있음
 > 비어 있어도 --- 2개는 항상 있어야 함
 > goal이 비어 있어도 항상 goal_id(UUID) 가 포함되어 있음
 > result랑 feedback도 response처럼 식별 정보가 붙어 있음
@@ -134,10 +134,10 @@ int32[] sequence
 ```
 피보나치 수열 order=5 이면 
 goal: order=5
-feedback: [1]
-feedback: [1, 1]
-feedback: [1, 1, 2]
-feedback: [1, 1, 2, 3]
-result: [1, 1, 2, 3, 5]
+feedback: [0, 1, 1]
+feedback: [0, 1, 1, 2]
+feedback: [0, 1, 1, 2, 3]
+feedback: [0, 1, 1, 2, 3, 5]
+result: [0, 1, 1, 2, 3, 5]
 
-Service 처럼 RPC 같은 시스템으로, Service랑 다르게 feedback이라는 것으로 중간의 결과를 받아서 처리할수 있게 해줌. Service 처럼 Action은 Service 3걔(send_goal, cancel_goal, get_result), Topic 2개(feedback, status)로 구현되어 있음. 즉, DDS 기준으로 Topic 8개로 구현됨.
+Service 처럼 RPC 같은 시스템으로, Service랑 다르게 feedback이라는 것으로 중간의 결과를 받아서 처리할수 있게 해줌. Service 처럼 Action은 Service 3개(send_goal, cancel_goal, get_result), Topic 2개(feedback, status)로 구현되어 있음. 즉, DDS 기준으로 Topic 8개로 구현됨.
