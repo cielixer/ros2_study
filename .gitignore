@@ -1,0 +1,33 @@
+# colcon build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# C/C++
+*.o
+*.so
+*.a
+compile_commands.json
+
+# ROS 2 runtime outputs
+*.db3
+*.mcap
+rosbag2_*/
+
+# Editors / IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
